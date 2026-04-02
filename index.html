@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Quiz App</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    color: white;
+    text-align: center;
+}
+
+.container {
+    width: 420px;
+    margin: 30px auto;
+    background: #1e1e2f;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+button {
+    padding: 12px;
+    margin: 8px;
+    width: 80%;
+    border: none;
+    background: #4CAF50;
+    color: white;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+.option {
+    background: #333;
+    padding: 10px;
+    margin: 6px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.option:hover { background: #555; }
+
+.hidden { display: none; }
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+    <h1>🎯 Quiz Game</h1>
+    <input id="username" placeholder="Enter Name"><br>
+    <button onclick="startLevel('easy')">Easy</button>
+    <button onclick="startLevel('medium')">Medium</button>
+    <button onclick="startLevel('hard')">Hard</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="hidden">
+    <h3 id="globalTimer"></h3>
+    <h4 id="timer"></h4>
+    <h3 id="question"></h3>
+    <div id="options"></div>
+</div>
+
+<!-- RESULT -->
+<div id="resultScreen" class="hidden">
+    <h2>🎉 Result</h2>
+    <h3 id="finalScore"></h3>
+    <button onclick="showLeaderboard()">Leaderboard</button>
+    <button onclick="restart()">Play Again</button>
+</div>
+
+<!-- LEADERBOARD -->
+<div id="leaderboard" class="hidden">
+    <h2>🏆 Leaderboard</h2>
+    <ul id="board"></ul>
+    <button onclick="restart()">Back</button>
+</div>
+
+</div>
+
+<script>
+
+// ===== SOUND =====
+const correctSound = new Audio("https://www.soundjay.com/buttons/sounds/button-3.mp3");
+const wrongSound = new Audio("https://www.soundjay.com/buttons/sounds/button-10.mp3");
+
+// ===== QUESTIONS =====
+function getQuestions(level) {
+    const easy = [
+        {q:"10+5=?",o:["12","15","18","20"],a:"15"},
+        {q:"Capital of India?",o:["Delhi","Mumbai","Pune","Chennai"],a:"Delhi"},
+        {q:"2×6=?",o:["10","12","14","16"],a:"12"},
+        {q:"Sun rises in?",o:["West","East","North","South"],a:"East"},
+        {q:"5×5=?",o:["20","25","30","15"],a:"25"}
+    ];
+
+    const medium = [
+        {q:"15×3=?",o:["30","45","50","60"],a:"45"},
+        {q:"Square root 81?",o:["7","8","9","10"],a:"9"},
+        {q:"Water formula?",o:["H2O","CO2","O2","H2"],a:"H2O"},
+        {q:"Planet closest to Sun?",o:["Earth","Mars","Mercury","Venus"],a:"Mercury"},
+        {q:"100/5=?",o:["10","20","30","25"],a:"20"}
+    ];
+
+    const hard = [
+        {q:"Binary of 10?",o:["1010","1001","111","110"],a:"1010"},
+        {q:"O(log n) used in?",o:["Linear","Binary Search","Bubble Sort","None"],a:"Binary Search"},
+        {q:"HTML stands for?",o:["HyperText Markup Language","HighText","HyperTool","None"],a:"HyperText Markup Language"},
+        {q:"CPU brain part?",o:["ALU","RAM","GPU","SSD"],a:"ALU"},
+        {q:"Speed of light?",o:["3x10^8","3x10^6","3000","None"],a:"3x10^8"}
+    ];
+
+    let base = level==="easy"?easy:level==="medium"?medium:hard;
+
+    let result=[];
+    for(let i=0;i<4;i++) result=result.concat(base);
+
+    return result.slice(0,20);
+}
+
+// ===== VARIABLES =====
+let questions=[], index=0, score=0;
+let qTime=15, gTime=200;
+let qTimer,gTimer;
+let currentLevel="";
+
+// ===== ELEMENTS =====
+const dashboard=document.getElementById("dashboard");
+const quiz=document.getElementById("quiz");
+const resultScreen=document.getElementById("resultScreen");
+const leaderboardDiv=document.getElementById("leaderboard");
+
+// ===== START =====
+function startLevel(level){
+    const name=document.getElementById("username").value || "Player";
+    localStorage.setItem("name",name);
+
+    currentLevel=level;
+    questions=getQuestions(level);
+    index=0; score=0; gTime=200;
+
+    dashboard.classList.add("hidden");
+    quiz.classList.remove("hidden");
+
+    startGlobalTimer();
+    loadQuestion();
+}
+
+// ===== TIMERS =====
+function startGlobalTimer(){
+    gTimer=setInterval(()=>{
+        gTime--;
+        document.getElementById("globalTimer").innerText="Total: "+gTime+"s";
+        if(gTime<=0) showResult();
+    },1000);
+}
+
+function startQTimer(){
+    clearInterval(qTimer);
+    qTime=15;
+    qTimer=setInterval(()=>{
+        qTime--;
+        document.getElementById("timer").innerText="Time: "+qTime;
+        if(qTime<=0) next();
+    },1000);
+}
+
+// ===== LOAD =====
+function loadQuestion(){
+    startQTimer();
+    let q=questions[index];
+    document.getElementById("question").innerText=q.q;
+
+    let optDiv=document.getElementById("options");
+    optDiv.innerHTML="";
+
+    q.o.forEach(opt=>{
+        let d=document.createElement("div");
+        d.innerText=opt;
+        d.className="option";
+        d.onclick=()=>check(opt);
+        optDiv.appendChild(d);
+    });
+}
+
+// ===== CHECK =====
+function check(ans){
+    if(ans===questions[index].a){
+        score++; correctSound.play();
+    } else {
+        wrongSound.play();
+    }
+    next();
+}
+
+// ===== NEXT =====
+function next(){
+    index++;
+    if(index<questions.length){
+        loadQuestion();
+    } else showResult();
+}
+
+// ===== RESULT =====
+function showResult(){
+    clearInterval(qTimer);
+    clearInterval(gTimer);
+
+    quiz.classList.add("hidden");
+    resultScreen.classList.remove("hidden");
+
+    let name=localStorage.getItem("name");
+    document.getElementById("finalScore").innerText=
+        `${name}: ${score}/20 (${currentLevel})`;
+
+    saveScore(name,score,currentLevel);
+}
+
+// ===== LEADERBOARD =====
+function saveScore(name,score,level){
+    let data=JSON.parse(localStorage.getItem("leaderboard"))||[];
+    data.push({name,score,level});
+    data.sort((a,b)=>b.score-a.score);
+    localStorage.setItem("leaderboard",JSON.stringify(data.slice(0,10)));
+}
+
+function showLeaderboard(){
+    resultScreen.classList.add("hidden");
+    leaderboardDiv.classList.remove("hidden");
+
+    let data=JSON.parse(localStorage.getItem("leaderboard"))||[];
+    let board=document.getElementById("board");
+    board.innerHTML="";
+
+    data.forEach(d=>{
+        let li=document.createElement("li");
+        li.innerText=`${d.name} - ${d.score} (${d.level})`;
+        board.appendChild(li);
+    });
+}
+
+// ===== RESTART =====
+function restart(){
+    leaderboardDiv.classList.add("hidden");
+    resultScreen.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+}
+
+</script>
+
+</body>
+</html>
